@@ -1,4 +1,4 @@
-# TranslateHotkey - 翻訳/執筆/校正ペーストツール
+# TranslateHotkey - 翻訳/校正ペーストツール
 
 クリップボードの内容をClaude APIで処理し、結果を自動で貼り付けるWindows常駐ツール。
 
@@ -6,20 +6,26 @@
 
 | モード | ホットキー | 動作 |
 |--------|-----------|------|
-| **翻訳ペースト** | `Ctrl+Shift+T` | クリップボードの日本語を英訳して貼り付け |
-| **執筆ペースト** | `Ctrl+Shift+W` | クリップボードのメモから英文を作成して貼り付け |
-| **校正ペースト** | `Ctrl+Shift+Q` | クリップボードの日本語を丁寧にリライトして貼り付け |
+| **翻訳ペースト** | `Ctrl+Shift+T` | 日本語⇔英語を自動判定して翻訳して貼り付け |
+| **英語校正ペースト** | `Ctrl+Shift+W` | クリップボードの英文を校正して貼り付け |
+| **日本語校正ペースト** | `Ctrl+Shift+Q` | クリップボードの日本語を丁寧にリライトして貼り付け |
 
-### 翻訳/執筆モードの違い（例）
+### 翻訳ペーストの例（双方向）
 
-**入力**: `明日のミーティング、時間変更したい旨を伝える`
+| 入力 | 出力 |
+|------|------|
+| `明日のミーティング、時間変更したい旨を伝える` | `Tell them I want to change the time for tomorrow's meeting.` |
+| `I'll be late for the meeting tomorrow.` | `明日のミーティングに遅れます。` |
 
-| モード | 出力 |
-|--------|------|
-| **翻訳ペースト** | `Tell them I want to change the time for tomorrow's meeting.` |
-| **執筆ペースト** | `Hi, I was wondering if we could reschedule tomorrow's meeting to a different time. Would that work for you?` |
+### 英語校正ペーストの例
 
-### 校正ペーストの例
+| 入力（原文） | 出力（校正後） |
+|--------------|----------------|
+| I want to discus about the meeting tomorrow. | I want to discuss the meeting tomorrow. |
+| Please confirm me the schedule. | Please confirm the schedule with me. |
+| I have a question for you about the project progress. | I have a question about the project progress. |
+
+### 日本語校正ペーストの例
 
 音声書き起こしや勢いで書いた乱文を、丁寧でフレンドリーな文章にリライトします。
 
@@ -107,7 +113,7 @@ PowerShellを**管理者権限**で開き、以下を実行:
 ## 技術仕様
 
 - **言語**: AutoHotkey v2.0
-- **API**: Claude API (claude-sonnet-4-20250514)
+- **API**: Claude API (claude-3-5-haiku-20241022) - 高速モデル
 - **HTTP通信**: WinHttp.WinHttpRequest.5.1
 
 ## ライセンス

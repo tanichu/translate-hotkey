@@ -10,9 +10,9 @@
 ;   1. テキストを選択して Ctrl+C でコピー
 ;   2. 貼り付けたい場所にカーソルを移動
 ;   3. ホットキーを押す:
-;      Ctrl+Shift+T : 翻訳ペースト（日本語をそのまま英語に直訳して貼り付け）
-;      Ctrl+Shift+W : 執筆ペースト（日本語メモの意図を汲み取り英文を作成して貼り付け）
-;      Ctrl+Shift+Q : 校正ペースト（日本語を丁寧な文章にリライトして貼り付け）
+;      Ctrl+Shift+T : 翻訳ペースト（日本語⇔英語 自動判定して翻訳して貼り付け）
+;      Ctrl+Shift+W : 英語校正ペースト（英文を校正して貼り付け）
+;      Ctrl+Shift+Q : 日本語校正ペースト（日本語を丁寧な文章にリライトして貼り付け）
 ;
 ; セットアップ:
 ;   1. 環境変数 ANTHROPIC_API_KEY を設定
@@ -34,23 +34,23 @@ if (API_KEY = "") {
 }
 
 ; トレイアイコンのツールチップ設定
-A_IconTip := "TranslateHotkey - 翻訳/執筆/校正ツール`nCtrl+Shift+T: 翻訳`nCtrl+Shift+W: 執筆`nCtrl+Shift+Q: 校正"
+A_IconTip := "TranslateHotkey - 翻訳/校正ツール`nCtrl+Shift+T: 翻訳(日⇔英)`nCtrl+Shift+W: 英語校正`nCtrl+Shift+Q: 日本語校正"
 
 ; 起動通知
-TrayTip("TranslateHotkey 起動", "Ctrl+C でコピー後:`nT: 翻訳 / W: 執筆 / Q: 校正", 1)
+TrayTip("TranslateHotkey 起動", "Ctrl+C でコピー後:`nT: 翻訳(日⇔英) / W: 英語校正 / Q: 日本語校正", 1)
 
 ; ============================================================================
 ; ホットキー定義
 ; ============================================================================
 
-; Ctrl+Shift+T : 翻訳ペースト（クリップボードの内容を翻訳して貼り付け）
+; Ctrl+Shift+T : 翻訳ペースト（日本語⇔英語 自動判定して翻訳して貼り付け）
 ^+t:: {
     ProcessClipboardAndPaste("translate")
 }
 
-; Ctrl+Shift+W : 執筆ペースト（クリップボードのメモから英文を作成して貼り付け）
+; Ctrl+Shift+W : 英語校正ペースト（クリップボードの英文を校正して貼り付け）
 ^+w:: {
-    ProcessClipboardAndPaste("compose")
+    ProcessClipboardAndPaste("proofread")
 }
 
 ; Ctrl+Shift+Q : 校正ペースト（クリップボードの日本語を丁寧にリライトして貼り付け）
@@ -66,10 +66,10 @@ ProcessClipboardAndPaste(mode) {
     ; 処理中表示
     if (mode = "translate") {
         modeName := "翻訳"
-    } else if (mode = "compose") {
-        modeName := "執筆"
+    } else if (mode = "proofread") {
+        modeName := "英語校正"
     } else {
-        modeName := "校正"
+        modeName := "日本語校正"
     }
     ToolTip("🔄 " . modeName . "中...")
     
@@ -123,9 +123,9 @@ GetClipboardText() {
 CallClaudeAPI(text, mode) {
     ; モードに応じたシステムプロンプトを設定
     if (mode = "translate") {
-        systemPrompt := "You are a translator. Translate the given Japanese text directly to English. Keep the same format and style - if it's a memo, translate it as a memo. If it's a sentence, translate it as a sentence. Do not expand or interpret. Output only the translation, no explanations."
-    } else if (mode = "compose") {
-        systemPrompt := "You are a professional business writer. Based on the given Japanese memo or notes, compose appropriate English text that captures the intent. Write in a polished, professional style suitable for business communication. Expand brief notes into complete, natural sentences. Output only the composed text, no explanations."
+        systemPrompt := "You are a translator. Detect the language of the input and translate accordingly: if the input is Japanese, translate to English. If the input is English, translate to Japanese. Keep the same format and style - if it's a memo, translate it as a memo. If it's a sentence, translate it as a sentence. Do not expand or interpret. Output only the translation, no explanations."
+    } else if (mode = "proofread") {
+        systemPrompt := "You are a professional English proofreader and editor. Review and correct the given English text for grammar, spelling, punctuation, and style. Improve clarity and readability while preserving the original meaning and tone. Fix any awkward phrasing or unnatural expressions. Output only the corrected text, no explanations or comments."
     } else {
         ; polish モード: 丁寧でフレンドリーな日本語校正
         systemPrompt := GetPolishPrompt()
@@ -136,7 +136,7 @@ CallClaudeAPI(text, mode) {
     escapedText := EscapeJson(text)
     escapedSystem := EscapeJson(systemPrompt)
     
-    jsonBody := '{"model":"claude-sonnet-4-20250514","max_tokens":2048,"temperature":0.3,"system":"' . escapedSystem . '","messages":[{"role":"user","content":"' . escapedText . '"}]}'
+    jsonBody := '{"model":"claude-3-5-haiku-20241022","max_tokens":2048,"temperature":0.3,"system":"' . escapedSystem . '","messages":[{"role":"user","content":"' . escapedText . '"}]}'
     
     ; HTTPリクエストを送信
     try {
@@ -254,11 +254,17 @@ GetResponseAsUTF8(http) {
 
 ; JSON用の文字列エスケープ
 EscapeJson(str) {
+    ; バックスラッシュを最初にエスケープ
     str := StrReplace(str, "\", "\\")
+    ; ダブルクォート
     str := StrReplace(str, '"', '\"')
+    ; 改行・タブ等の制御文字
+    str := StrReplace(str, "`r`n", "\n")  ; Windows改行
     str := StrReplace(str, "`n", "\n")
     str := StrReplace(str, "`r", "\r")
     str := StrReplace(str, "`t", "\t")
+    ; その他の制御文字を除去（U+0000-U+001F）
+    str := RegExReplace(str, "[\x00-\x08\x0B\x0C\x0E-\x1F]", "")
     return str
 }
 
